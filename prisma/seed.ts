@@ -2,6 +2,7 @@ import "dotenv/config";
 import { hash } from "bcryptjs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { normalizeIndianMobile } from "../src/lib/mobile";
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -12,56 +13,58 @@ if (!connectionString) {
 const adapter = new PrismaPg({ connectionString });
 const prisma = new PrismaClient({ adapter });
 
-const ACCOUNTS = [
-  {
-    fullName: "Saurabh Pandey",
-    mobile: "+919800000001",
-    password: "Saurabh@5204",
-    role: "ADMIN" as const,
-  },
-  {
-    fullName: "Anjani Kumar",
-    mobile: "+919800000002",
-    password: "Anjani@123",
-    role: "INVESTOR" as const,
-  },
-  {
-    fullName: "Prabhat Sharma",
-    mobile: "+919800000003",
-    password: "Prabhat@123",
-    role: "INVESTOR" as const,
-  },
-];
+function requiredEnv(name: string) {
+  const value = process.env[name]?.trim();
+  if (!value) {
+    throw new Error(`${name} is not set`);
+  }
+  return value;
+}
 
 async function main() {
-  for (const account of ACCOUNTS) {
-    const passwordHash = await hash(account.password, 12);
-    const existing = await prisma.user.findFirst({
-      where: { fullName: { equals: account.fullName, mode: "insensitive" } },
-    });
+  const existingCount = await prisma.user.count();
+  if (existingCount > 0) {
+    console.log("Users already exist. Seed skipped so current accounts stay unchanged.");
+    return;
+  }
 
-    if (existing) {
-      await prisma.user.update({
-        where: { id: existing.id },
-        data: {
-          fullName: account.fullName,
-          passwordHash,
-          role: account.role,
-          isActive: true,
-        },
-      });
-    } else {
-      await prisma.user.create({
-        data: {
-          fullName: account.fullName,
-          mobile: account.mobile,
-          passwordHash,
-          role: account.role,
-          currentBalance: 0,
-          isActive: true,
-        },
-      });
+  const accounts = [
+    {
+      fullName: requiredEnv("SEED_ADMIN_NAME"),
+      mobile: requiredEnv("SEED_ADMIN_MOBILE"),
+      password: requiredEnv("SEED_ADMIN_PASSWORD"),
+      role: "ADMIN" as const,
+    },
+    {
+      fullName: requiredEnv("SEED_INVESTOR_ONE_NAME"),
+      mobile: requiredEnv("SEED_INVESTOR_ONE_MOBILE"),
+      password: requiredEnv("SEED_INVESTOR_ONE_PASSWORD"),
+      role: "INVESTOR" as const,
+    },
+    {
+      fullName: requiredEnv("SEED_INVESTOR_TWO_NAME"),
+      mobile: requiredEnv("SEED_INVESTOR_TWO_MOBILE"),
+      password: requiredEnv("SEED_INVESTOR_TWO_PASSWORD"),
+      role: "INVESTOR" as const,
+    },
+  ];
+
+  for (const account of accounts) {
+    const mobile = normalizeIndianMobile(account.mobile);
+    if (!mobile) {
+      throw new Error(`Invalid mobile number for ${account.fullName}`);
     }
+
+    await prisma.user.create({
+      data: {
+        fullName: account.fullName,
+        mobile,
+        passwordHash: await hash(account.password, 12),
+        role: account.role,
+        currentBalance: 0,
+        isActive: true,
+      },
+    });
 
     console.log(`Seeded ${account.role.toLowerCase()}: ${account.fullName}`);
   }

@@ -20,12 +20,6 @@ npx prisma migrate dev
 npx prisma db seed
 ```
 
-Login accounts:
-
-- Saurabh Pandey (Admin): `Saurabh Pandey` or `+91 98000 00001` / `Saurabh@5204`
-- Anjani Kumar (Investor): `Anjani Kumar` or `+91 98000 00002` / `Anjani@123`
-- Prabhat Sharma (Investor): `Prabhat Sharma` or `+91 98000 00003` / `Prabhat@123`
-
 4. Start the app:
 
 ```bash
@@ -55,6 +49,6 @@ npx prisma migrate deploy
 npx prisma db seed
 ```
 
-6. Sign in as the seeded admin, create investor accounts, and record deposits before adding the first P&L entry.
+6. Sign in as the admin, create investor accounts, and record deposits before adding the first P&L entry.
 
 SQLite is not supported. The app is designed for Vercel serverless + PostgreSQL.
