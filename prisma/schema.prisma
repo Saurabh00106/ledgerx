@@ -1,0 +1,92 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  INVESTOR
+}
+
+enum TxType {
+  DEPOSIT
+  WITHDRAWAL
+}
+
+model User {
+  id             String   @id @default(uuid()) @db.Uuid
+  fullName       String
+  mobile         String   @unique
+  passwordHash   String
+  role           Role
+  currentBalance Decimal  @default(0) @db.Decimal(18, 2)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  capitalTransactions CapitalTransaction[] @relation("InvestorTransactions")
+  createdTransactions CapitalTransaction[] @relation("CreatedTransactions")
+  pnlAllocations      PnlAllocation[]
+  createdPnlEntries   PnlEntry[]           @relation("CreatedPnlEntries")
+
+  @@index([role])
+  @@index([isActive])
+}
+
+model CapitalTransaction {
+  id              String   @id @default(uuid()) @db.Uuid
+  investorId      String   @db.Uuid
+  type            TxType
+  amount          Decimal  @db.Decimal(18, 2)
+  balanceBefore   Decimal  @db.Decimal(18, 2)
+  balanceAfter    Decimal  @db.Decimal(18, 2)
+  notes           String?
+  transactionDate DateTime
+  createdById     String   @db.Uuid
+  createdAt       DateTime @default(now())
+
+  investor  User @relation("InvestorTransactions", fields: [investorId], references: [id])
+  createdBy User @relation("CreatedTransactions", fields: [createdById], references: [id])
+
+  @@index([investorId])
+  @@index([transactionDate])
+  @@index([createdById])
+}
+
+model PnlEntry {
+  id                String   @id @default(uuid()) @db.Uuid
+  totalPnl          Decimal  @db.Decimal(18, 2)
+  poolBalanceBefore Decimal  @db.Decimal(18, 2)
+  poolBalanceAfter  Decimal  @db.Decimal(18, 2)
+  entryDate         DateTime
+  notes             String?
+  createdById       String   @db.Uuid
+  createdAt         DateTime @default(now())
+
+  createdBy   User            @relation("CreatedPnlEntries", fields: [createdById], references: [id])
+  allocations PnlAllocation[]
+
+  @@index([entryDate])
+  @@index([createdById])
+}
+
+model PnlAllocation {
+  id            String   @id @default(uuid()) @db.Uuid
+  pnlEntryId    String   @db.Uuid
+  investorId    String   @db.Uuid
+  balanceBefore Decimal  @db.Decimal(18, 2)
+  sharePct      Decimal  @db.Decimal(10, 6)
+  allocatedPnl  Decimal  @db.Decimal(18, 2)
+  balanceAfter  Decimal  @db.Decimal(18, 2)
+  createdAt     DateTime @default(now())
+
+  pnlEntry PnlEntry @relation(fields: [pnlEntryId], references: [id], onDelete: Cascade)
+  investor User     @relation(fields: [investorId], references: [id])
+
+  @@unique([pnlEntryId, investorId])
+  @@index([investorId])
+  @@index([pnlEntryId])
+}
