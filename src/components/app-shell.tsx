@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { LayoutDashboard, LogOut, Users, Wallet } from "lucide-react";
+import { LayoutDashboard, LogOut, UserCog, Users, Wallet } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
 import { Logo } from "@/components/logo";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 
 const ADMIN_NAV = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
+  { href: "/admin/accounts", label: "Accounts", icon: UserCog },
   { href: "/dashboard", label: "My Account", icon: Wallet },
   { href: "/dashboard?view=pool", label: "Total Pool", icon: Users },
 ];
@@ -40,11 +40,14 @@ export function AppShell({
           {nav.map((item) => {
             const Icon = item.icon;
             const poolView = searchParams.get("view") === "pool";
+            const hrefPath = item.href.split("?")[0];
             const active = item.href.includes("view=pool")
               ? pathname === "/dashboard" && poolView
               : item.href === "/dashboard"
                 ? pathname === "/dashboard" && !poolView
-                : pathname === item.href.split("?")[0];
+                : hrefPath === "/admin"
+                  ? pathname === "/admin"
+                  : pathname === hrefPath || pathname.startsWith(`${hrefPath}/`);
             return (
               <Link
                 key={item.href}
@@ -63,7 +66,6 @@ export function AppShell({
         <div className="space-y-3">
           <p className="truncate text-xs text-muted">{name}</p>
           <div className="flex items-center gap-2">
-            <ThemeToggle />
             <form action={logoutAction}>
               <button
                 type="submit"
@@ -81,7 +83,6 @@ export function AppShell({
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-background/80 px-4 py-3 backdrop-blur md:hidden">
           <Logo />
           <div className="flex items-center gap-2">
-            <ThemeToggle />
             <form action={logoutAction}>
               <button type="submit" className="rounded-lg border border-border p-2 text-muted">
                 <LogOut className="h-4 w-4" />
@@ -92,8 +93,12 @@ export function AppShell({
         <main className="px-4 py-5 pb-24 md:px-8 md:pb-8">{children}</main>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-border bg-background/90 p-2 backdrop-blur md:hidden">
-        {nav.slice(0, 3).map((item) => {
+      <nav
+        className={`fixed inset-x-0 bottom-0 z-30 grid border-t border-border bg-background/90 p-2 backdrop-blur md:hidden ${
+          nav.length === 4 ? "grid-cols-4" : "grid-cols-3"
+        }`}
+      >
+        {nav.map((item) => {
           const Icon = item.icon;
           return (
             <Link

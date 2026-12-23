@@ -3,7 +3,6 @@ import { AdminDashboard } from "@/components/admin-dashboard";
 import { DashboardSkeleton } from "@/components/skeleton";
 import { parseDateRange, parseMonthParam, rangeQuery } from "@/lib/dates";
 import {
-  getAdminAccount,
   getCapitalRows,
   getInvestorSnapshots,
   getMonthDailyPnl,
@@ -20,14 +19,13 @@ export default async function AdminPage({
   const params = await searchParams;
   const range = parseDateRange(params);
   const month = parseMonthParam(params.month);
-  const [{ poolBalance, investors }, totals, chart, capital, allocations, daily, adminAccount] = await Promise.all([
+  const [{ poolBalance, investors }, totals, chart, capital, allocations, daily] = await Promise.all([
     getInvestorSnapshots(),
     getPeriodTotals(range),
     getPoolChart(range),
     getCapitalRows(range),
     getPnlAllocationRows(range),
     getMonthDailyPnl(month.year, month.month),
-    getAdminAccount(),
   ]);
 
   return (
@@ -44,7 +42,6 @@ export default async function AdminPage({
         exportQuery={rangeQuery(range)}
         month={month}
         daily={daily}
-        adminAccount={adminAccount}
       />
     </Suspense>
   );

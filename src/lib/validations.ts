@@ -18,9 +18,29 @@ export const createInvestorSchema = z.object({
   password: z.string().min(6, "Password must be at least 6 characters."),
 });
 
-export const resetPasswordSchema = z.object({
-  investorId: z.string().uuid(),
-  password: z.string().min(6, "Password must be at least 6 characters."),
+export const resetPasswordSchema = z
+  .object({
+    investorId: z.string().uuid(),
+    password: z.string().min(6, "Password must be at least 6 characters."),
+    confirmPassword: z.string().min(1, "Confirm the new password."),
+  })
+  .superRefine((value, ctx) => {
+    if (value.password !== value.confirmPassword) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["confirmPassword"],
+        message: "Passwords do not match.",
+      });
+    }
+  });
+
+export const accountIdSchema = z.object({
+  userId: z.string().uuid(),
+});
+
+export const deleteAccountSchema = z.object({
+  userId: z.string().uuid(),
+  confirmName: z.string().trim().min(1, "Type the account name to confirm deletion."),
 });
 
 export const updateAccountSchema = z

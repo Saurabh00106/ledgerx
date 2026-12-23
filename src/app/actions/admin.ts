@@ -8,8 +8,10 @@ import { normalizeIndianMobile } from "@/lib/mobile";
 import { prisma } from "@/lib/prisma";
 import { roundMoney, ZERO } from "@/lib/money";
 import {
+  accountIdSchema,
   capitalTransactionSchema,
   createInvestorSchema,
+  deleteAccountSchema,
   pnlEntrySchema,
   resetPasswordSchema,
   updateAccountSchema,
@@ -22,6 +24,7 @@ export type ActionResult = {
 
 function refreshApp() {
   revalidatePath("/admin");
+  revalidatePath("/admin/accounts");
   revalidatePath("/dashboard");
 }
 
@@ -124,17 +127,98 @@ export async function updateAccountAction(input: unknown): Promise<ActionResult>
   return { ok: true };
 }
 
-export async function toggleInvestorActiveAction(investorId: string): Promise<ActionResult> {
-  await requireAdmin();
-  const investor = await prisma.user.findUnique({ where: { id: investorId } });
-  if (!investor || investor.role !== "INVESTOR") {
-    return { ok: false, error: "Investor not found." };
+export async function toggleAccountActiveAction(input: unknown): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const parsed = accountIdSchema.safeParse(typeof input === "string" ? { userId: input } : input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid account." };
+  }
+
+  const account = await prisma.user.findUnique({ where: { id: parsed.data.userId } });
+  if (!account) {
+    return { ok: false, error: "Account not found." };
+  }
+
+  if (account.id === admin.id && account.isActive) {
+    return { ok: false, error: "You cannot deactivate your own account." };
+  }
+
+  if (account.role === "ADMIN" && account.isActive) {
+    const activeAdmins = await prisma.user.count({
+      where: { role: "ADMIN", isActive: true },
+    });
+    if (activeAdmins <= 1) {
+      return { ok: false, error: "At least one active admin account is required." };
+    }
   }
 
   await prisma.user.update({
-    where: { id: investor.id },
-    data: { isActive: !investor.isActive },
+    where: { id: account.id },
+    data: { isActive: !account.isActive },
   });
+
+  refreshApp();
+  return { ok: true };
+}
+
+export async function toggleInvestorActiveAction(investorId: string): Promise<ActionResult> {
+  return toggleAccountActiveAction({ userId: investorId });
+}
+
+export async function deleteAccountAction(input: unknown): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const parsed = deleteAccountSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid delete request." };
+  }
+
+  const account = await prisma.user.findUnique({ where: { id: parsed.data.userId } });
+  if (!account) {
+    return { ok: false, error: "Account not found." };
+  }
+
+  if (account.fullName.trim() !== parsed.data.confirmName.trim()) {
+    return { ok: false, error: "Type the exact account name to confirm permanent deletion." };
+  }
+
+  if (account.id === admin.id) {
+    return { ok: false, error: "You cannot permanently delete your own account." };
+  }
+
+  if (account.role === "ADMIN") {
+    const adminCount = await prisma.user.count({ where: { role: "ADMIN" } });
+    if (adminCount <= 1) {
+      return { ok: false, error: "The last admin account cannot be deleted." };
+    }
+  }
+
+  if (!roundMoney(account.currentBalance).eq(0)) {
+    return {
+      ok: false,
+      error: "Withdraw the remaining balance before permanently deleting this account.",
+    };
+  }
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.capitalTransaction.updateMany({
+        where: { createdById: account.id },
+        data: { createdById: admin.id },
+      });
+      await tx.pnlEntry.updateMany({
+        where: { createdById: account.id },
+        data: { createdById: admin.id },
+      });
+      await tx.pnlAllocation.deleteMany({ where: { investorId: account.id } });
+      await tx.capitalTransaction.deleteMany({ where: { investorId: account.id } });
+      await tx.user.delete({ where: { id: account.id } });
+    });
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Could not permanently delete this account.",
+    };
+  }
 
   refreshApp();
   return { ok: true };

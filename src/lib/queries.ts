@@ -79,6 +79,11 @@ export async function getAdminAccount(): Promise<AccountSnapshot | null> {
   };
 }
 
+export async function getAccountDirectory(): Promise<InvestorSnapshot[]> {
+  const { investors } = await getInvestorSnapshots();
+  return investors;
+}
+
 export async function getInvestorSnapshots(): Promise<{
   poolBalance: number;
   investors: InvestorSnapshot[];

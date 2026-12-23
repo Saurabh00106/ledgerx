@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { motion } from "framer-motion";
@@ -9,9 +10,6 @@ import {
   createPnlEntryAction,
   previewPnlAction,
   recordCapitalAction,
-  resetPasswordAction,
-  toggleInvestorActiveAction,
-  updateAccountAction,
 } from "@/app/actions/admin";
 import { DateFilterBar } from "@/components/date-filter-bar";
 import { KpiCard } from "@/components/kpi-card";
@@ -25,13 +23,11 @@ import { formatIndianMobile } from "@/lib/mobile";
 import { Modal } from "@/components/ui/modal";
 import { formatDisplayDate } from "@/lib/dates";
 import { formatINR, formatINRSigned, formatPct } from "@/lib/format";
-import type { AccountSnapshot, ChartPoint, InvestorSnapshot } from "@/lib/queries";
+import type { ChartPoint, InvestorSnapshot } from "@/lib/queries";
 import {
   capitalTransactionSchema,
   createInvestorSchema,
   pnlEntrySchema,
-  resetPasswordSchema,
-  updateAccountSchema,
 } from "@/lib/validations";
 
 type Preview = {
@@ -60,7 +56,6 @@ export function AdminDashboard({
   exportQuery,
   month,
   daily,
-  adminAccount,
 }: {
   poolBalance: number;
   deposits: number;
@@ -86,10 +81,8 @@ export function AdminDashboard({
   exportQuery: string;
   month: { year: number; month: number; key: string };
   daily: DailyPnl[];
-  adminAccount: AccountSnapshot | null;
 }) {
-  const [modal, setModal] = useState<"investor" | "password" | "capital" | "pnl" | "edit" | null>(null);
-  const [selectedId, setSelectedId] = useState<string>("");
+  const [modal, setModal] = useState<"investor" | "capital" | "pnl" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [pnlKind, setPnlKind] = useState<"PROFIT" | "LOSS">("PROFIT");
@@ -99,10 +92,6 @@ export function AdminDashboard({
   const investorForm = useForm({
     resolver: zodResolver(createInvestorSchema),
     defaultValues: { fullName: "", mobile: "", password: "" },
-  });
-  const passwordForm = useForm({
-    resolver: zodResolver(resetPasswordSchema),
-    defaultValues: { investorId: "", password: "" },
   });
   const capitalForm = useForm({
     resolver: zodResolver(capitalTransactionSchema),
@@ -118,30 +107,6 @@ export function AdminDashboard({
     resolver: zodResolver(pnlEntrySchema),
     defaultValues: { totalPnl: "" as unknown as number, notes: "", entryDate: today },
   });
-  const editForm = useForm({
-    resolver: zodResolver(updateAccountSchema),
-    defaultValues: {
-      userId: "",
-      fullName: "",
-      mobile: "",
-      password: "",
-      confirmPassword: "",
-    },
-  });
-
-  function openEdit(account: { id: string; fullName: string; mobile: string }) {
-    setSelectedId(account.id);
-    setError(null);
-    editForm.reset({
-      userId: account.id,
-      fullName: account.fullName,
-      mobile: account.mobile,
-      password: "",
-      confirmPassword: "",
-    });
-    setModal("edit");
-  }
-
   function signedPnl(amount: number, kind: "PROFIT" | "LOSS" = pnlKind) {
     const absolute = Math.abs(Number(amount) || 0);
     return kind === "LOSS" ? -absolute : absolute;
@@ -188,6 +153,12 @@ export function AdminDashboard({
           <h2 className="text-2xl font-semibold">Pool control room</h2>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Link
+            href="/admin/accounts"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-4 text-sm font-medium text-foreground hover:bg-surface-elevated"
+          >
+            Manage accounts
+          </Link>
           <Button type="button" variant="secondary" onClick={() => setModal("investor")}>
             Add Investor
           </Button>
@@ -221,42 +192,13 @@ export function AdminDashboard({
         <PnlChart data={chart} />
       </section>
 
-      {adminAccount ? (
-        <section className="mt-6 overflow-hidden rounded-2xl border border-border">
-          <div className="border-b border-border px-4 py-3 text-sm font-medium">Admin account</div>
-          <div className="flex flex-col gap-3 px-4 py-4 md:flex-row md:items-center md:justify-between">
-            <div>
-              <p className="font-medium">{adminAccount.fullName}</p>
-              <p className="text-xs text-muted">{formatIndianMobile(adminAccount.mobile)}</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                className="h-8 px-3 text-xs"
-                onClick={() => openEdit(adminAccount)}
-              >
-                Edit details
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                className="h-8 px-3 text-xs"
-                onClick={() => {
-                  setSelectedId(adminAccount.id);
-                  passwordForm.setValue("investorId", adminAccount.id);
-                  setModal("password");
-                }}
-              >
-                Reset Password
-              </Button>
-            </div>
-          </div>
-        </section>
-      ) : null}
-
       <section id="investors" className="mt-6 overflow-hidden rounded-2xl border border-border">
-        <div className="border-b border-border px-4 py-3 text-sm font-medium">Pool participants</div>
+        <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+          <div className="text-sm font-medium">Pool participants</div>
+          <Link href="/admin/accounts" className="text-xs text-accent hover:underline">
+            Update, password, activate, delete
+          </Link>
+        </div>
         <div className="overflow-x-auto">
           <table className="min-w-full text-left text-sm">
             <thead className="bg-surface text-xs text-muted">
@@ -265,7 +207,6 @@ export function AdminDashboard({
                 <th className="px-4 py-3 font-medium">Balance</th>
                 <th className="px-4 py-3 font-medium">Share</th>
                 <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 font-medium">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -286,44 +227,6 @@ export function AdminDashboard({
                     <span className={investor.isActive ? "text-profit" : "text-loss"}>
                       {investor.isActive ? "Active" : "Inactive"}
                     </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        className="h-8 px-3 text-xs"
-                        onClick={() => openEdit(investor)}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        className="h-8 px-3 text-xs"
-                        onClick={() => {
-                          setSelectedId(investor.id);
-                          passwordForm.setValue("investorId", investor.id);
-                          setModal("password");
-                        }}
-                      >
-                        Reset Password
-                      </Button>
-                      {investor.role === "INVESTOR" ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          className="h-8 px-3 text-xs"
-                          onClick={() =>
-                            startTransition(async () => {
-                              await toggleInvestorActiveAction(investor.id);
-                            })
-                          }
-                        >
-                          {investor.isActive ? "Deactivate" : "Activate"}
-                        </Button>
-                      ) : null}
-                    </div>
                   </td>
                 </tr>
               ))}
@@ -388,71 +291,6 @@ export function AdminDashboard({
           {error ? <p className="text-sm text-loss">{error}</p> : null}
           <Button type="submit" disabled={pending} className="w-full">
             Create account
-          </Button>
-        </form>
-      </Modal>
-
-      <Modal open={modal === "edit"} onOpenChange={(open) => !open && closeModal()} title="Edit account">
-        <form
-          className="space-y-3"
-          onSubmit={editForm.handleSubmit((values) =>
-            startTransition(async () => {
-              const result = await updateAccountAction({ ...values, userId: selectedId });
-              if (!result.ok) setError(result.error ?? "Could not update account.");
-              else closeModal();
-            }),
-          )}
-        >
-          <div>
-            <Label>Full name</Label>
-            <Input {...editForm.register("fullName")} />
-          </div>
-          <div>
-            <Label>Mobile number</Label>
-            <Controller
-              control={editForm.control}
-              name="mobile"
-              render={({ field }) => (
-                <MobileInput value={field.value} onChange={field.onChange} onBlur={field.onBlur} name={field.name} />
-              )}
-            />
-          </div>
-          <div>
-            <Label>New password</Label>
-            <Input type="password" placeholder="Leave blank to keep current password" {...editForm.register("password")} />
-          </div>
-          <div>
-            <Label>Confirm new password</Label>
-            <Input type="password" {...editForm.register("confirmPassword")} />
-          </div>
-          {error ? <p className="text-sm text-loss">{error}</p> : null}
-          <Button type="submit" disabled={pending} className="w-full">
-            Save changes
-          </Button>
-        </form>
-      </Modal>
-
-      <Modal open={modal === "password"} onOpenChange={(open) => !open && closeModal()} title="Reset Password">
-        <form
-          className="space-y-3"
-          onSubmit={passwordForm.handleSubmit((values) =>
-            startTransition(async () => {
-              const result = await resetPasswordAction({ ...values, investorId: selectedId });
-              if (!result.ok) setError(result.error ?? "Could not reset password.");
-              else {
-                passwordForm.reset();
-                closeModal();
-              }
-            }),
-          )}
-        >
-          <div>
-            <Label>New password</Label>
-            <Input type="password" {...passwordForm.register("password")} />
-          </div>
-          {error ? <p className="text-sm text-loss">{error}</p> : null}
-          <Button type="submit" disabled={pending} className="w-full">
-            Update password
           </Button>
         </form>
       </Modal>
