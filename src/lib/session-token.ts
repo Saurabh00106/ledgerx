@@ -10,12 +10,21 @@ export type SessionUser = {
   role: "ADMIN" | "INVESTOR";
 };
 
-function getJwtSecret() {
-  const secret = process.env.JWT_SECRET;
-  if (!secret) {
-    throw new Error("JWT_SECRET is not set");
+const BLOCKED_JWT_SECRETS = new Set([
+  "replace-with-a-long-random-secret",
+  "ledgerx-dev-secret-change-me-before-production-use",
+]);
+
+export function assertJwtSecret(secret: string | undefined) {
+  const value = secret?.trim() ?? "";
+  if (value.length < 32 || BLOCKED_JWT_SECRETS.has(value)) {
+    throw new Error("JWT_SECRET must be a random string of at least 32 characters.");
   }
-  return new TextEncoder().encode(secret);
+  return value;
+}
+
+function getJwtSecret() {
+  return new TextEncoder().encode(assertJwtSecret(process.env.JWT_SECRET));
 }
 
 export async function signSession(user: SessionUser): Promise<string> {

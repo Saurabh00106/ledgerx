@@ -10,7 +10,7 @@ Private, mobile-first PWA for pooled trading capital, deposits/withdrawals, and 
 cp .env.example .env
 ```
 
-2. Set `DATABASE_URL` to PostgreSQL and set a long random `JWT_SECRET`.
+2. Set `DATABASE_URL` to PostgreSQL and set `JWT_SECRET` to a random value of at least 32 characters.
 
 3. Install, migrate, and seed:
 
@@ -40,7 +40,7 @@ npm run dev
 2. Import this repository into Vercel.
 3. Set environment variables:
    - `DATABASE_URL` — PostgreSQL URL, typically with `sslmode=require`
-   - `JWT_SECRET` — long random string
+   - `JWT_SECRET` — random string of at least 32 characters. Do not reuse a local or example value.
 4. Set the build command to `npm run build` (this already runs `prisma generate`).
 5. After the first deploy, apply migrations and seed from your machine or a one-off job:
 
